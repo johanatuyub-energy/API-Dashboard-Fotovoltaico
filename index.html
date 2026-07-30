@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flujo Fotovoltaico 2026 — Dashboard de Proyecto</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy: #10233F;
+    --navy-2: #16304F;
+    --bg: #F1F4F9;
+    --card: #FFFFFF;
+    --line: #E2E7F0;
+    --text: #16233A;
+    --text-dim: #5B6B85;
+    --teal: #0E8F7E;
+    --teal-bg: #E4F5F2;
+    --amber: #C4791F;
+    --amber-bg: #FBF0DE;
+    --coral: #C43D3D;
+    --coral-bg: #FBEAEA;
+    --steel: #4E6A93;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family: "Segoe UI", Inter, -apple-system, Helvetica, Arial, sans-serif;
+    font-size:14px;
+  }
+  header{
+    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%);
+    color:#fff; padding:28px 32px 24px;
+  }
+  header .eyebrow{
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#9FB3D6; font-weight:600;
+  }
+  header h1{
+    margin:6px 0 4px; font-size:26px; font-weight:700; letter-spacing:-.01em;
+  }
+  header .sub{ color:#B9C7E0; font-size:13px; }
+  .controls{
+    display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; margin-top:20px;
+  }
+  .controls label{ display:block; font-size:11px; color:#9FB3D6; text-transform:uppercase; letter-spacing:.08em; margin-bottom:6px; font-weight:600;}
+  select{
+    background:#fff; border:none; border-radius:8px; padding:10px 14px; font-size:14px; min-width:340px;
+    color:var(--navy); font-weight:600; cursor:pointer;
+  }
+  .project-meta{ display:flex; gap:22px; flex-wrap:wrap; font-size:12.5px; color:#CBD8ED; }
+  .project-meta b{ color:#fff; }
+
+  main{ max-width:1280px; margin:0 auto; padding:24px 32px 60px; }
+
+  .kpi-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:14px; margin-bottom:22px;}
+  .kpi{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .kpi .label{ font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); font-weight:600; margin-bottom:6px;}
+  .kpi .value{ font-size:21px; font-weight:700; color:var(--navy); }
+  .kpi .sub{ font-size:12px; color:var(--text-dim); margin-top:3px;}
+  .kpi.teal .value{ color:var(--teal); }
+  .kpi.amber .value{ color:var(--amber); }
+  .kpi.coral .value{ color:var(--coral); }
+
+  section.card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:20px 22px; margin-bottom:22px;
+  }
+  section.card h2{
+    font-size:16px; margin:0 0 2px; color:var(--navy); font-weight:700;
+  }
+  section.card .desc{ font-size:12.5px; color:var(--text-dim); margin-bottom:16px; }
+
+  .financing-banner{
+    display:flex; gap:24px; flex-wrap:wrap; align-items:center; margin-bottom:16px;
+    background:var(--amber-bg); border:1px solid #F0DDB4; border-radius:10px; padding:14px 18px;
+  }
+  .financing-banner.ok{ background:var(--teal-bg); border-color:#BEE3DC; }
+  .financing-banner .big{ font-size:22px; font-weight:800; color:var(--amber); }
+  .financing-banner.ok .big{ color:var(--teal); }
+  .financing-banner .fb-item .label{ font-size:11px; text-transform:uppercase; color:var(--text-dim); letter-spacing:.05em; font-weight:600;}
+
+  canvas{ max-height:340px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:12.8px; }
+  thead th{
+    text-align:left; padding:8px 10px; border-bottom:2px solid var(--line);
+    color:var(--text-dim); text-transform:uppercase; font-size:10.5px; letter-spacing:.05em; font-weight:700;
+    position:sticky; top:0; background:var(--card);
+  }
+  tbody td{ padding:7px 10px; border-bottom:1px solid var(--line); }
+  tbody tr:hover{ background:#F7F9FC; }
+  .num{ text-align:right; font-variant-numeric:tabular-nums; }
+  .tag{ display:inline-block; padding:2px 8px; border-radius:20px; font-size:10.5px; font-weight:700; }
+  .tag.over{ background:var(--coral-bg); color:var(--coral); }
+  .tag.under{ background:var(--teal-bg); color:var(--teal); }
+  .scroll-table{ max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:8px;}
+
+  .two-col{ display:grid; grid-template-columns: 1.1fr .9fr; gap:22px; }
+  @media (max-width:900px){ .two-col{ grid-template-columns:1fr; } select{min-width:100%;} }
+
+  footer{ text-align:center; color:var(--text-dim); font-size:11.5px; padding:20px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">7000 Renovables · Instalación de Sistemas Fotovoltaicos</div>
+  <h1>Dashboard de Flujo de Proyecto — 2026</h1>
+  <div class="sub">Presupuesto vs. real, financiamiento del proyecto y tiempos de cobro/pago</div>
+  <div class="controls">
+    <div>
+      <label for="otmSelect">Proyecto (Sitio / OTM)</label>
+      <select id="otmSelect"></select>
+    </div>
+    <div class="project-meta" id="projectMeta"></div>
+  </div>
+</header>
+
+<main>
+
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <section class="card">
+    <h2>¿Estamos financiando el proyecto?</h2>
+    <div class="desc">Costo real pagado acumulado vs. venta real cobrada acumulada, desde la primera fecha de pago/cobro registrada. La zona sombreada es la diferencia entre ambas curvas en cada momento.</div>
+    <div id="financingBanner"></div>
+    <canvas id="financingChart"></canvas>
+  </section>
+
+  <div class="two-col">
+    <section class="card">
+      <h2>Presupuesto vs. Real por Tipo</h2>
+      <div class="desc">Costos en valores neto (sin IVA) comparados por tipo y componentes principales.</div>
+      <canvas id="tipoChart"></canvas>
+    </section>
+    <section class="card">
+      <h2>Resumen de cobranza y pago</h2>
+      <div class="desc">Documentos y días promedio.</div>
+      <div id="cobranzaSummary"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Tiempos vs. Kick Off</h2>
+    <div class="desc">¿Qué tan rápido después del Kick Off facturamos, pagamos y cobramos? Solo con fechas reales.</div>
+    <div id="kickoffSummary"></div>
+    <div class="scroll-table" style="margin-top:14px;">
+      <table id="kickoffTable">
+        <thead><tr>
+          <th>Sitio</th><th>Cliente</th><th>Kick Off</th>
+          <th class="num">Prom. KO→Fact. Costo</th><th class="num">Prom. KO→Pago Costo</th>
+          <th class="num">Prom. KO→Fact. Venta</th><th class="num">Prom. KO→Cobro Venta</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Detalle Presupuesto vs. Real — Tipo y Familia</h2>
+    <div class="desc">Costos comprometidos. Presupuesto vs Real (Subtotal sin IVA).</div>
+    <div class="scroll-table">
+      <table id="tipoFamiliaTable">
+        <thead><tr>
+          <th>Tipo</th><th>Familia</th>
+          <th class="num">Presupuesto</th><th class="num">Real</th>
+          <th class="num">Variación</th><th class="num">Var %</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Documentos pendientes (programados / estimados)</h2>
+    <div class="desc">Pagos a proveedores y cobros a cliente que aún no se han realizado.</div>
+    <div class="scroll-table">
+      <table id="pendingTable">
+        <thead><tr>
+          <th>Tipo</th><th>Sitio</th><th>Contraparte</th><th>Documento</th>
+          <th class="num">Monto pendiente</th><th>Fecha esperada</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>Generado a partir de: Presupuesto (Flujo Fotovoltaico 2026), Reporte CxP 2026 y Reporte CxC · Montos en MXN</footer>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbxLbPCKJrcgycThABPORio34OSE0K-LMBb9K1S8j1qrQCQC4tHJ9hXLIvnzUQWA2k5qzw/exec";
+
+  let DATA = { projects: [], budget: [], cxp: [], cxc: [] };
+  let financingChart, tipoChart;
+
+  const fmtMoney = (v) => (v||0).toLocaleString('es-MX', {style:'currency', currency:'MXN', maximumFractionDigits:0});
+  const fmtNum = (v) => (v||0).toLocaleString('es-MX', {maximumFractionDigits:0});
+  const fmtDate = (iso) => { if(!iso) return '—'; const parts = iso.split('-'); return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso; };
+  const daysBetween = (a,b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+
+  async function cargarDatosEIniciar() {
+    try {
+      const res = await fetch(API_URL);
+      const raw = await res.json();
+
+      if (raw.error) {
+        console.error("Error desde Apps Script:", raw.error);
+        return;
+      }
+
+      // 1. Mapeo de Proyectos / Ventas
+      const projects = (raw.ventas || []).map(v => ({
+        otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
+        sitio: v["Nombre Sitio"] || v["Sitio"] || "Sin Nombre",
+        cliente: v["Cliente"] || "—",
+        kickoff: v["Kick Off"] || "",
+        status: v["Status construcción"] || v["Estatus"] || "Por iniciar",
+        venta_presup_dir: parseFloat(v["Subtotal MXP"]) || 0,
+        venta_real_dir: parseFloat(v["Pago MXP"]) || parseFloat(v["Subtotal MXP"]) || 0,
+        id_sitio: v["ID Sitio"] || ""
+      }));
+
+      // 2. Mapeo de Presupuesto (Desglose de Componentes Principales por Tipo y Familia)
+      const budget = (raw.presupuesto || []).map(b => {
+        const tipoOriginal = b["Tipo"] || "Varios";
+        const familia = b["Familia"] || "-";
+        const esComponente = tipoOriginal.toLowerCase().includes("componentes principales");
+
+        return {
+          otm: Number(b["OTM"] || b["ID Proyecto"] || 0),
+          tp: b["Clase"] === "Servicio" && b["Tipo"]?.includes("Sistema") ? "I" : "E",
+          clase: b["Clase"] || "Producto",
+          tipo: esComponente ? `${tipoOriginal} - ${familia}` : tipoOriginal,
+          tipoOriginal: tipoOriginal,
+          familia: familia,
+          fecha: b["Fecha"] || "",
+          monto: parseFloat(b["Monto sin filtro"]) || 0
+        };
+      });
+
+      // 3. Mapeo de CxP (Egresos Reales - Subtotal sin IVA)
+      const cxp = (raw.cxp || []).map(c => {
+        const tipoOriginal = c["Tipo"] || "Varios";
+        const familia = c["Familia"] || "-";
+        const esComponente = tipoOriginal.toLowerCase().includes("componentes principales");
+
+        return {
+          otm: Number(c["OTM"] || c["ID Proyecto"] || 0),
+          sitio: c["Nombre Sitio"] || c["Sitio"] || "",
+          prov: c["Proveedor"] || c["Contraparte"] || "—",
+          doc: c["Documento"] || c["Factura"] || "",
+          tipo: esComponente ? `${tipoOriginal} - ${familia}` : tipoOriginal,
+          familia: familia,
+          monto: parseFloat(c["Subtotal MXP"]) || parseFloat(c["Monto MXP"]) || 0,
+          tf: c["Estatus Pago"] === "Pagado" ? "R" : "P",
+          f_doc: c["Fecha Factura"] || c["Fecha"] || "",
+          f_pago: c["Fecha de Pago"] || c["Fecha Programada"] || ""
+        };
+      });
+
+      // 4. Mapeo de CxC (Ingresos Reales)
+      const cxc = (raw.ventas || []).map(v => ({
+        otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
+        sitio: v["Nombre Sitio"] || v["Sitio"] || "",
+        factura: v["Factura"] || "",
+        monto: parseFloat(v["Subtotal MXP"]) || 0,
+        pagado: parseFloat(v["Pago MXP"]) || 0,
+        saldo: parseFloat(v["Saldo MXP"]) || 0,
+        tf: parseFloat(v["Saldo MXP"]) <= 0 ? "R" : "P",
+        f_fact: v["Fecha de Factura"] || "",
+        f_pago: v["Fecha de Pago"] || ""
+      }));
+
+      DATA = { projects, budget, cxp, cxc };
+
+      populateSelect();
+      render('ALL');
+
+    } catch (err) {
+      console.error("Error de conexión:", err);
+    }
+  }
+
+  function populateSelect(){
+    const sel = document.getElementById('otmSelect');
+    sel.innerHTML = '';
+    const opt0 = document.createElement('option');
+    opt0.value = 'ALL'; opt0.textContent = `Todos los proyectos (${DATA.projects.length} sitios)`;
+    sel.appendChild(opt0);
+    const sorted = [...DATA.projects].sort((a,b)=> a.sitio.localeCompare(b.sitio));
+    for(const p of sorted){
+      const opt = document.createElement('option');
+      opt.value = p.otm;
+      opt.textContent = `${p.sitio} — ${p.cliente} (OTM ${p.otm})`;
+      sel.appendChild(opt);
+    }
+    sel.addEventListener('change', () => render(sel.value));
+  }
+
+  function scopeData(otmVal){
+    if(otmVal === 'ALL'){
+      return {projects: DATA.projects, budget: DATA.budget, cxp: DATA.cxp, cxc: DATA.cxc};
+    }
+    const otm = Number(otmVal);
+    return {
+      projects: DATA.projects.filter(p=>p.otm===otm),
+      budget: DATA.budget.filter(b=>b.otm===otm),
+      cxp: DATA.cxp.filter(c=>c.otm===otm),
+      cxc: DATA.cxc.filter(c=>c.otm===otm),
+    };
+  }
+
+  function renderMeta(otmVal, scope){
+    const meta = document.getElementById('projectMeta');
+    if(otmVal === 'ALL'){
+      const statuses = {};
+      scope.projects.forEach(p=> statuses[p.status] = (statuses[p.status]||0)+1);
+      const statusTxt = Object.entries(statuses).map(([k,v])=>`${v} ${k}`).join(' · ');
+      meta.innerHTML = `<div class="project-meta"><span><b>${scope.projects.length}</b> sitios</span><span>${statusTxt}</span></div>`;
+    } else {
+      const p = scope.projects[0] || {};
+      meta.innerHTML = `<span>Cliente: <b>${p.cliente||'—'}</b></span><span>Estatus: <b>${p.status||'—'}</b></span><span>Kick Off: <b>${fmtDate(p.kickoff)}</b></span>`;
+    }
+  }
+
+  function renderKPIs(scope){
+    const costoPresup = scope.budget.filter(b=>b.tp==='E').reduce((s,b)=>s+b.monto,0);
+    const ventaPresup = scope.budget.filter(b=>b.tp==='I').reduce((s,b)=>s+b.monto,0);
+    const costoReal = scope.cxp.reduce((s,c)=>s+c.monto,0);
+    const ventaReal = scope.cxc.reduce((s,c)=>s+c.monto,0);
+    const costoPagado = scope.cxp.filter(c=>c.tf==='R').reduce((s,c)=>s+c.monto,0);
+    const ventaCobrada = scope.cxc.filter(c=>c.tf==='R').reduce((s,c)=>s+c.pagado,0);
+    const margenReal = ventaReal - costoReal;
+    const margenPct = ventaReal ? (margenReal/ventaReal*100) : 0;
+    const margenPresupPct = ventaPresup ? ((ventaPresup-costoPresup)/ventaPresup*100) : 0;
+
+    const kpis = [
+      {label:'Costo Presupuestado (sin IVA)', value: fmtMoney(costoPresup), sub:`Real: ${fmtMoney(costoReal)}`, cls:''},
+      {label:'Venta Presupuestada (sin IVA)', value: fmtMoney(ventaPresup), sub:`Real: ${fmtMoney(ventaReal)}`, cls:'teal'},
+      {label:'Margen Real', value: fmtMoney(margenReal), sub:`${margenPct.toFixed(1)}% (presup. ${margenPresupPct.toFixed(1)}%)`, cls: margenReal>=0?'teal':'coral'},
+      {label:'Costo Pagado', value: fmtMoney(costoPagado), sub:`${fmtNum(costoPresup?costoPagado/costoPresup*100:0)}% del presupuesto`, cls:''},
+      {label:'Venta Cobrada', value: fmtMoney(ventaCobrada), sub:`${fmtNum(ventaPresup?ventaCobrada/ventaPresup*100:0)}% del presupuesto`, cls:'teal'},
+    ];
+    document.getElementById('kpiGrid').innerHTML = kpis.map(k=>`
+      <div class="kpi ${k.cls}">
+        <div class="label">${k.label}</div>
+        <div class="value">${k.value}</div>
+        <div class="sub">${k.sub}</div>
+      </div>`).join('');
+  }
+
+  function buildTimeline(scope){
+    const byDate = {};
+    scope.cxp.filter(c=>c.tf==='R' && c.f_pago).forEach(c=>{
+      byDate[c.f_pago] = byDate[c.f_pago] || {cost:0, rev:0};
+      byDate[c.f_pago].cost += c.monto;
+    });
+    scope.cxc.filter(c=>c.tf==='R' && c.f_pago).forEach(c=>{
+      byDate[c.f_pago] = byDate[c.f_pago] || {cost:0, rev:0};
+      byDate[c.f_pago].rev += c.pagado;
+    });
+    const dates = Object.keys(byDate).sort();
+    let cumCost=0, cumRev=0;
+    return dates.map(d=>{
+      cumCost += byDate[d].cost;
+      cumRev += byDate[d].rev;
+      return {date:d, cumCost, cumRev, gap: cumCost-cumRev};
+    });
+  }
+
+  function financingStats(timeline){
+    if(timeline.length===0) return null;
+    let maxGap=-Infinity, maxGapDate=null;
+    let runs = [];
+    let curStart=null;
+    for(let i=0;i<timeline.length;i++){
+      const t = timeline[i];
+      if(t.gap > maxGap){ maxGap=t.gap; maxGapDate=t.date; }
+      if(t.gap > 0){
+        if(curStart===null) curStart = t.date;
+      } else {
+        if(curStart!==null){ runs.push({start:curStart, end: timeline[i-1].date}); curStart=null; }
+      }
+    }
+    if(curStart!==null) runs.push({start:curStart, end: timeline[timeline.length-1].date, ongoing:true});
+    const longest = runs.reduce((a,b)=> (daysBetween(a.start,a.end) > daysBetween(b.start,b.end) ? a : b), runs[0] || null);
+    const current = timeline[timeline.length-1];
+    return {maxGap, maxGapDate, longest, current, runs};
+  }
+
+  function renderFinancing(scope){
+    const timeline = buildTimeline(scope);
+    const banner = document.getElementById('financingBanner');
+    if(timeline.length===0){
+      banner.innerHTML = `<div class="financing-banner ok"><div class="fb-item"><div class="label">Sin datos de flujo real todavía</div></div></div>`;
+    } else {
+      const stats = financingStats(timeline);
+      const isFinancingNow = stats.current.gap > 0;
+      banner.className = 'financing-banner' + (isFinancingNow ? '' : ' ok');
+      let durationTxt = '—';
+      if(stats.longest){
+        const dur = daysBetween(stats.longest.start, stats.longest.end);
+        durationTxt = `${dur} días` + (stats.longest.ongoing ? ' (en curso)' : ` (${fmtDate(stats.longest.start)} → ${fmtDate(stats.longest.end)})`);
+      }
+      banner.innerHTML = `
+        <div class="fb-item"><div class="label">Estatus actual</div><div class="big">${isFinancingNow ? fmtMoney(stats.current.gap) : 'Sin financiamiento'}</div></div>
+        <div class="fb-item"><div class="label">Pico máximo financiado</div><div class="big">${fmtMoney(stats.maxGap>0?stats.maxGap:0)}</div><div style="font-size:11.5px;color:var(--text-dim)">${stats.maxGapDate?fmtDate(stats.maxGapDate):''}</div></div>
+        <div class="fb-item"><div class="label">Racha más larga financiando</div><div class="big" style="font-size:16px">${durationTxt}</div></div>
+      `;
+    }
+
+    const ctx = document.getElementById('financingChart');
+    if(financingChart) financingChart.destroy();
+    financingChart = new Chart(ctx, {
+      type:'line',
+      data:{
+        labels: timeline.map(t=>fmtDate(t.date)),
+        datasets:[
+          {label:'Costo real pagado (acum.)', data: timeline.map(t=>t.cumCost), borderColor:'#C43D3D', backgroundColor:'rgba(196,121,31,0.18)', fill:'+1', tension:.15, pointRadius:0, borderWidth:2},
+          {label:'Venta real cobrada (acum.)', data: timeline.map(t=>t.cumRev), borderColor:'#0E8F7E', backgroundColor:'rgba(14,143,126,0.10)', fill:false, tension:.15, pointRadius:0, borderWidth:2},
+        ]
+      },
+      options:{
+        responsive:true, maintainAspectRatio:true,
+        interaction:{mode:'index', intersect:false},
+        plugins:{ legend:{position:'bottom', labels:{boxWidth:12, font:{size:11}}},
+          tooltip:{callbacks:{label:(c)=> `${c.dataset.label}: ${fmtMoney(c.parsed.y)}`}} },
+        scales:{
+          x:{ ticks:{maxTicksLimit:12, font:{size:10}}, grid:{display:false} },
+          y:{ ticks:{ callback:(v)=> fmtMoney(v) , font:{size:10}}, grid:{color:'#EEF1F6'} }
+        }
+      }
+    });
+  }
+
+  function renderTipoComparison(scope){
+    const budgetByTipo = {};
+    scope.budget.filter(b=>b.tp==='E').forEach(b=>{
+      budgetByTipo[b.tipo] = (budgetByTipo[b.tipo]||0) + b.monto;
+    });
+    const realByTipo = {};
+    scope.cxp.forEach(c=>{
+      realByTipo[c.tipo] = (realByTipo[c.tipo]||0) + c.monto;
+    });
+    const tipos = Array.from(new Set([...Object.keys(budgetByTipo), ...Object.keys(realByTipo)]));
+    const rows = tipos.map(t=>({tipo:t, presup: budgetByTipo[t]||0, real: realByTipo[t]||0}))
+      .sort((a,b)=> b.presup - a.presup).slice(0,12);
+
+    const ctx = document.getElementById('tipoChart');
+    if(tipoChart) tipoChart.destroy();
+    tipoChart = new Chart(ctx, {
+      type:'bar',
+      data:{
+        labels: rows.map(r=>r.tipo),
+        datasets:[
+          {label:'Presupuesto', data: rows.map(r=>r.presup), backgroundColor:'#4E6A93'},
+          {label:'Real', data: rows.map(r=>r.real), backgroundColor:'#C4791F'},
+        ]
+      },
+      options:{
+        indexAxis:'y', responsive:true, maintainAspectRatio:true,
+        plugins:{ legend:{position:'bottom', labels:{boxWidth:12,font:{size:11}}},
+          tooltip:{callbacks:{label:(c)=> `${c.dataset.label}: ${fmtMoney(c.parsed.x)}`}} },
+        scales:{ x:{ ticks:{ callback:(v)=>fmtMoney(v), font:{size:9} }, grid:{color:'#EEF1F6'} }, y:{ ticks:{font:{size:10.5}}, grid:{display:false} } }
+      }
+    });
+  }
+
+  function renderTipoFamiliaTable(scope){
+    const key = (t,f)=> `${t}|||${f}`;
+    const budgetMap = {};
+    scope.budget.filter(b=>b.tp==='E').forEach(b=>{
+      const k = key(b.tipo,b.familia);
+      budgetMap[k] = (budgetMap[k]||0) + b.monto;
+    });
+    const realMap = {};
+    scope.cxp.forEach(c=>{
+      const k = key(c.tipo,c.familia);
+      realMap[k] = (realMap[k]||0) + c.monto;
+    });
+    const keys = Array.from(new Set([...Object.keys(budgetMap), ...Object.keys(realMap)]));
+    let rows = keys.map(k=>{
+      const [tipo,familia] = k.split('|||');
+      const presup = budgetMap[k]||0, real = realMap[k]||0;
+      const varAbs = real - presup;
+      const varPct = presup ? (varAbs/presup*100) : (real>0?100:0);
+      return {tipo,familia,presup,real,varAbs,varPct};
+    });
+    rows = rows.filter(r=> r.presup>0 || r.real>0).sort((a,b)=> Math.abs(b.varAbs)-Math.abs(a.varAbs));
+
+    const tbody = document.querySelector('#tipoFamiliaTable tbody');
+    tbody.innerHTML = rows.map(r=>`
+      <tr>
+        <td>${r.tipo}</td><td>${r.familia}</td>
+        <td class="num">${fmtMoney(r.presup)}</td>
+        <td class="num">${fmtMoney(r.real)}</td>
+        <td class="num">${r.varAbs>=0?'+':''}${fmtMoney(r.varAbs)}</td>
+        <td class="num"><span class="tag ${r.varAbs>0?'over':'under'}">${r.varPct>=0?'+':''}${r.varPct.toFixed(0)}%</span></td>
+      </tr>`).join('');
+  }
+
+  function renderCobranzaSummary(scope){
+    const cxpPaid = scope.cxp.filter(c=>c.tf==='R' && c.f_doc && c.f_pago);
+    const cxcPaid = scope.cxc.filter(c=>c.tf==='R' && c.f_fact && c.f_pago);
+    const avg = (arr, f) => arr.length ? arr.reduce((s,x)=>s+f(x),0)/arr.length : 0;
+    const avgPagoDias = avg(cxpPaid, c=>daysBetween(c.f_doc, c.f_pago));
+    const avgCobroDias = avg(cxcPaid, c=>daysBetween(c.f_fact, c.f_pago));
+    const pendCxp = scope.cxp.filter(c=>c.tf!=='R');
+    const pendCxc = scope.cxc.filter(c=>c.tf!=='R');
+    const box = document.getElementById('cobranzaSummary');
+    box.innerHTML = `
+      <table>
+        <tbody>
+          <tr><td>Documentos de costo pagados</td><td class="num">${cxpPaid.length}</td></tr>
+          <tr><td>Días promedio Factura → Pago</td><td class="num">${avgPagoDias.toFixed(0)} días</td></tr>
+          <tr><td>Facturas de venta cobradas</td><td class="num">${cxcPaid.length}</td></tr>
+          <tr><td>Días promedio Factura → Cobro</td><td class="num">${avgCobroDias.toFixed(0)} días</td></tr>
+          <tr><td>Documentos de costo pendientes</td><td class="num">${pendCxp.length} · ${fmtMoney(pendCxp.reduce((s,c)=>s+c.monto,0))}</td></tr>
+          <tr><td>Facturas de venta pendientes</td><td class="num">${pendCxc.length} · ${fmtMoney(pendCxc.reduce((s,c)=>s+c.saldo,0))}</td></tr>
+        </tbody>
+      </table>`;
+  }
+
+  function renderPendingTable(scope){
+    const pend = [];
+    scope.cxp.filter(c=>c.tf!=='R').forEach(c=> pend.push({
+      tipo:'Pago a proveedor', sitio:c.sitio, contraparte:c.prov, doc:c.doc, monto:c.monto, fecha:c.f_pago
+    }));
+    scope.cxc.filter(c=>c.tf!=='R').forEach(c=> pend.push({
+      tipo:'Cobro a cliente', sitio:c.sitio, contraparte:'Cliente', doc:c.factura, monto:c.saldo, fecha:c.f_pago
+    }));
+    pend.sort((a,b)=> (a.fecha||'9999').localeCompare(b.fecha||'9999'));
+    const tbody = document.querySelector('#pendingTable tbody');
+    if(pend.length===0){
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-dim); padding:16px;">No hay documentos pendientes en este alcance.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = pend.slice(0,60).map(p=>`
+      <tr>
+        <td>${p.tipo}</td><td>${p.sitio||'—'}</td><td>${p.contraparte||'—'}</td><td>${p.doc||'—'}</td>
+        <td class="num">${fmtMoney(p.monto)}</td><td>${fmtDate(p.fecha)}</td>
+      </tr>`).join('');
+  }
+
+  function renderKickoffAnalysis(otmVal, scope){
+    const kickoffByOtm = {};
+    DATA.projects.forEach(p=> kickoffByOtm[p.otm] = p.kickoff);
+
+    const otms = otmVal === 'ALL' ? scope.projects.map(p=>p.otm) : [Number(otmVal)];
+    const rows = [];
+    otms.forEach(otm=>{
+      const ko = kickoffByOtm[otm];
+      if(!ko) return;
+      const proj = DATA.projects.find(p=>p.otm===otm);
+      if(!proj) return;
+      const cxpR = DATA.cxp.filter(c=>c.otm===otm && c.tf==='R');
+      const cxcR = DATA.cxc.filter(c=>c.otm===otm && c.tf==='R');
+      const avg = (arr, f) => { const v = arr.map(f).filter(x=>x!==null && !isNaN(x)); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+      const koFactCosto = avg(cxpR, c=> c.f_doc ? daysBetween(ko, c.f_doc) : null);
+      const koPagoCosto = avg(cxpR, c=> c.f_pago ? daysBetween(ko, c.f_pago) : null);
+      const koFactVenta = avg(cxcR, c=> c.f_fact ? daysBetween(ko, c.f_fact) : null);
+      const koCobroVenta = avg(cxcR, c=> c.f_pago ? daysBetween(ko, c.f_pago) : null);
+      rows.push({otm, sitio:proj.sitio, cliente:proj.cliente, kickoff:ko, koFactCosto, koPagoCosto, koFactVenta, koCobroVenta});
+    });
+    rows.sort((a,b)=> (a.kickoff||'9999').localeCompare(b.kickoff||'9999'));
+
+    const fmtD = (v) => v===null || v===undefined || isNaN(v) ? '—' : `${v>=0?'+':''}${v.toFixed(0)} d`;
+
+    const tbody = document.querySelector('#kickoffTable tbody');
+    tbody.innerHTML = rows.map(r=>`
+      <tr>
+        <td>${r.sitio}</td><td>${r.cliente}</td><td>${fmtDate(r.kickoff)}</td>
+        <td class="num">${fmtD(r.koFactCosto)}</td><td class="num">${fmtD(r.koPagoCosto)}</td>
+        <td class="num">${fmtD(r.koFactVenta)}</td><td class="num">${fmtD(r.koCobroVenta)}</td>
+      </tr>`).join('') || `<tr><td colspan="7" style="text-align:center; color:var(--text-dim); padding:16px;">Sin fecha de Kick Off o sin movimientos reales en este alcance.</td></tr>`;
+
+    const avgOf = (key) => { const v = rows.map(r=>r[key]).filter(x=>x!==null && x!==undefined && !isNaN(x)); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+    const summary = document.getElementById('kickoffSummary');
+    const items = [
+      {label:'Kick Off → Factura de Costo', v: avgOf('koFactCosto')},
+      {label:'Kick Off → Pago de Costo', v: avgOf('koPagoCosto')},
+      {label:'Kick Off → Factura de Venta', v: avgOf('koFactVenta')},
+      {label:'Kick Off → Cobro de Venta', v: avgOf('koCobroVenta')},
+    ];
+    summary.innerHTML = `<div class="kpi-grid" style="margin-bottom:0;">${items.map(it=>`
+      <div class="kpi">
+        <div class="label">${it.label}</div>
+        <div class="value">${it.v===null?'—':`${it.v>=0?'+':''}${it.v.toFixed(0)} días`}</div>
+      </div>`).join('')}</div>`;
+  }
+
+  function render(otmVal){
+    const scope = scopeData(otmVal);
+    renderMeta(otmVal, scope);
+    renderKPIs(scope);
+    renderFinancing(scope);
+    renderTipoComparison(scope);
+    renderTipoFamiliaTable(scope);
+    renderCobranzaSummary(scope);
+    renderKickoffAnalysis(otmVal, scope);
+    renderPendingTable(scope);
+  }
+
+  window.addEventListener('DOMContentLoaded', cargarDatosEIniciar);
+</script>
+</body>
+</html>
