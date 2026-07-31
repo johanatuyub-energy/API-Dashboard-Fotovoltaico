@@ -195,9 +195,9 @@
   let DATA = { projects: [], budget: [], cxp: [], cxc: [] };
   let financingChart, tipoChart;
 
-  const fmtMoney = (v) => (v||0).toLocaleString('es-MX', {style:'currency', currency:'MXN', maximumFractionDigits:0});
-  const fmtNum = (v) => (v||0).toLocaleString('es-MX', {maximumFractionDigits:0});
-  const fmtDate = (iso) => { if(!iso) return '—'; const parts = iso.split('-'); return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso; };
+  const fmtMoney = (v) => (v || 0).toLocaleString('es-MX', {style:'currency', currency:'MXN', maximumFractionDigits:0});
+  const fmtNum = (v) => (v || 0).toLocaleString('es-MX', {maximumFractionDigits:0});
+  const fmtDate = (iso) => { if(!iso) return '—'; const parts = String(iso).split('-'); return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : iso; };
   const daysBetween = (a,b) => Math.round((new Date(b) - new Date(a)) / 86400000);
 
   async function cargarDatosEIniciar() {
@@ -206,11 +206,11 @@
       const raw = await res.json();
 
       if (raw.error) {
-        console.error("Error desde Apps Script:", raw.error);
+        console.error("Error devuelto por Apps Script:", raw.error);
         return;
       }
 
-      // 1. Mapeo de Proyectos / Ventas
+      // 1. Homologación de Proyectos
       const projects = (raw.ventas || []).map(v => ({
         otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
         sitio: v["Nombre Sitio"] || v["Sitio"] || "Sin Nombre",
@@ -222,7 +222,7 @@
         id_sitio: v["ID Sitio"] || ""
       }));
 
-      // 2. Mapeo de Presupuesto (Desglose de Componentes Principales por Tipo y Familia)
+      // 2. Homologación de Presupuesto
       const budget = (raw.presupuesto || []).map(b => {
         const tipoOriginal = b["Tipo"] || "Varios";
         const familia = b["Familia"] || "-";
@@ -230,7 +230,7 @@
 
         return {
           otm: Number(b["OTM"] || b["ID Proyecto"] || 0),
-          tp: b["Clase"] === "Servicio" && b["Tipo"]?.includes("Sistema") ? "I" : "E",
+          tp: b["Clase"] === "Servicio" && String(b["Tipo"]).includes("Sistema") ? "I" : "E",
           clase: b["Clase"] || "Producto",
           tipo: esComponente ? `${tipoOriginal} - ${familia}` : tipoOriginal,
           tipoOriginal: tipoOriginal,
@@ -240,7 +240,7 @@
         };
       });
 
-      // 3. Mapeo de CxP (Egresos Reales - Subtotal sin IVA)
+      // 3. Homologación de Egresos (CxP)
       const cxp = (raw.cxp || []).map(c => {
         const tipoOriginal = c["Tipo"] || "Varios";
         const familia = c["Familia"] || "-";
@@ -260,7 +260,7 @@
         };
       });
 
-      // 4. Mapeo de CxC (Ingresos Reales)
+      // 4. Homologación de Cobranza (cxc <-> ventas)
       const cxc = (raw.ventas || []).map(v => ({
         otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
         sitio: v["Nombre Sitio"] || v["Sitio"] || "",
@@ -273,13 +273,14 @@
         f_pago: v["Fecha de Pago"] || ""
       }));
 
+      // Guardamos la estructura limpia para el dashboard
       DATA = { projects, budget, cxp, cxc };
 
       populateSelect();
       render('ALL');
 
     } catch (err) {
-      console.error("Error de conexión:", err);
+      console.error("Error al conectar con la API de Google Sheets:", err);
     }
   }
 
