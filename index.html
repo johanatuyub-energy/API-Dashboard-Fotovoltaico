@@ -206,23 +206,23 @@
       const raw = await res.json();
 
       if (raw.error) {
-        console.error("Error devuelto por Apps Script:", raw.error);
+        console.error("Error desde Apps Script:", raw.error);
         return;
       }
 
-      // 1. Homologación de Proyectos
+      // 1. Proyectos / Ventas (Filtrados)
       const projects = (raw.ventas || []).map(v => ({
         otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
         sitio: v["Nombre Sitio"] || v["Sitio"] || "Sin Nombre",
         cliente: v["Cliente"] || "—",
         kickoff: v["Kick Off"] || "",
-        status: v["Status construcción"] || v["Estatus"] || "Por iniciar",
+        status: v["Status construcción"] || v["Estatus"] || "En proceso",
         venta_presup_dir: parseFloat(v["Subtotal MXP"]) || 0,
         venta_real_dir: parseFloat(v["Pago MXP"]) || parseFloat(v["Subtotal MXP"]) || 0,
         id_sitio: v["ID Sitio"] || ""
       }));
 
-      // 2. Homologación de Presupuesto
+      // 2. Presupuesto (Desglose por Tipo y por Familia si son Componentes)
       const budget = (raw.presupuesto || []).map(b => {
         const tipoOriginal = b["Tipo"] || "Varios";
         const familia = b["Familia"] || "-";
@@ -233,14 +233,13 @@
           tp: b["Clase"] === "Servicio" && String(b["Tipo"]).includes("Sistema") ? "I" : "E",
           clase: b["Clase"] || "Producto",
           tipo: esComponente ? `${tipoOriginal} - ${familia}` : tipoOriginal,
-          tipoOriginal: tipoOriginal,
           familia: familia,
           fecha: b["Fecha"] || "",
           monto: parseFloat(b["Monto sin filtro"]) || 0
         };
       });
 
-      // 3. Homologación de Egresos (CxP)
+      // 3. Egresos Reales (CxP)
       const cxp = (raw.cxp || []).map(c => {
         const tipoOriginal = c["Tipo"] || "Varios";
         const familia = c["Familia"] || "-";
@@ -260,7 +259,7 @@
         };
       });
 
-      // 4. Homologación de Cobranza (cxc <-> ventas)
+      // 4. Cobranza (CxC)
       const cxc = (raw.ventas || []).map(v => ({
         otm: Number(v["OTM"] || v["ID Proyecto"] || 0),
         sitio: v["Nombre Sitio"] || v["Sitio"] || "",
@@ -273,14 +272,13 @@
         f_pago: v["Fecha de Pago"] || ""
       }));
 
-      // Guardamos la estructura limpia para el dashboard
       DATA = { projects, budget, cxp, cxc };
 
       populateSelect();
       render('ALL');
 
     } catch (err) {
-      console.error("Error al conectar con la API de Google Sheets:", err);
+      console.error("Error cargando datos:", err);
     }
   }
 
